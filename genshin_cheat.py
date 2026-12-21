@@ -90,7 +90,7 @@ def find_process(process_name):
             ("th32ModuleID", wt.DWORD),
             ("cntThreads", wt.DWORD),
             ("th32ParentProcessID", wt.DWORD),
-            ("pcPriClassBase", ctypes.LONG),
+            ("pcPriClassBase", ctypes.c_long),
             ("dwFlags", wt.DWORD),
             ("szExeFile", ctypes.c_char * 260),
         ]
