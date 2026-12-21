@@ -1,0 +1,40 @@
+{
+  "server": "eu",
+  "game_attached": true,
+  "anti_cheat_mode": "smooth",
+  "features": {
+    "auto_collect": {
+      "enabled": true,
+      "radius": 500.0,
+      "targets": ["chests", "puzzles", "quest_markers"]
+    },
+    "damage_boost": {
+      "enabled": true,
+      "multiplier": 2.5,
+      "apply_to": ["atk", "crit"]
+    },
+    "flight": {
+      "enabled": true,
+      "jump_power": 1.8,
+      "unlimited": true
+    },
+    "highlight": {
+      "enabled": true,
+      "objects": ["npc", "item", "enemy"],
+      "color": "cyan"
+    },
+    "free_skins": {
+      "enabled": true,
+      "unlock_all": true,
+      "paid_only": false
+    },
+    "anti_cheat": {
+      "enabled": true,
+      "movement_smoothing": true,
+      "teleport_throttle": 3.0,
+      "speed_cap": 12.0,
+      "region": "eu"
+    }
+  },
+  "dry_run": true
+}
