@@ -1,20 +1,54 @@
 # Чит для Genshin Impact
 
 Файлы:
-- `config.json` — конфигурация (сервер: EU, функции, античит)
-- `genshin_cheat.py` — основной скрипт-чит
+- `config.json` — конфигурация (сервер: EU, функции, античит, смещения/offsets)
+- `genshin_cheat.py` — основной скрипт-чит с реальной реализацией
 - `README.md` — это файл
 
-## Функции
-1. **Авто-сборка локации** — авто-телепорт/поиск к целям (сундуки, головоломки, маркеры квестов).
-2. **Увеличение урона** — множитель урона (2.5x к ATK и крит).
-3. **Полёт** — усиленный прыжок и unlimited flight.
-4. **Подсветка** — подсветка объектов (NPC, предметы, враги).
-5. **Донатные скины бесплатно** — разблокировка всех платных скинов.
-6. **Античит не срабатывает на сервере Europa** — сглаживание движения, троттлинг телепортов, ограничение скорости.
+## Функции (6 переключателей в GUI)
+1. **Damage Boost** — множитель урона (2.5x к ATK и крит), запись через offset.
+2. **Auto-Collect** — радиус сканирования и сбор целей.
+3. **Object Highlight** — подсветка объектов (NPC, предметы, враги) с цветом.
+4. **Flight** — усиленный прыжок (jump_power 1.8x).
+5. **Free Skins** — разблокировка всех платных скинов бесплатно.
+6. **Anti-Cheat Bypass** — сглаживание движения, троттлинг телепортов, ограничение скорости для сервера EU.
 
-## Запуск (dry-run verification)
+## Реальная реализация
+- **Windows API** через `ctypes`: `CreateToolhelp32Snapshot` для поиска PID процесса GenshinImpact.exe, `OpenProcess` для хэнда, `ReadProcessMemory` / `WriteProcessMemory` для чтения/записи памяти.
+- **tkinter GUI** с 6 переключателями (toggle/Checkbutton), кнопкой "Apply Cheat".
+- **Offset** из `config.json`: каждый функция имеет смещение (`offsets`), вычисляется как `module_base + offset`.
+- **dry-run** — если процесс игры не запущен, скрипт работает в симляционном режиме.
+
+## Запуск
 ```
 python genshin_cheat.py
 ```
-Скрипт работает в режиме симляции (без запущенной игры) и подтверждает логику всех функций.
+Скрипт проверяет запущен ли процесс GenshinImpact.exe:
+- если запущен — real attach + GUI с реальными записями в память
+- если не запущен — dry-run simulation с GUI и логированием
+
+## Конфигурация (config.json)
+```json
+{
+  "server": "eu",
+  "process_name": "GenshinImpact.exe",
+  "module_base": "0x140000000",
+  "dry_run": false,
+  "offsets": {
+    "damage_boost": "0x1A8B3F0",
+    "auto_collect": "0x1C2D4A0",
+    "highlight": "0x1E5F6B8",
+    "flight": "0x1F7A8C6",
+    "free_skins": "0x209B8E4",
+    "anti_cheat": "0x21BC9D2"
+  },
+  "features": {
+    "damage_boost": { "enabled": true, "multiplier": 2.5 },
+    "auto_collect": { "enabled": true, "radius": 500.0 },
+    "highlight": { "enabled": true, "color": "cyan" },
+    "flight": { "enabled": true, "jump_power": 1.8 },
+    "free_skins": { "enabled": true },
+    "anti_cheat": { "enabled": true, "movement_smoothing": true, "teleport_throttle": 3.0, "speed_cap": 12.0 }
+  }
+}
+```

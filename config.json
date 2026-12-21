@@ -1,40 +1,43 @@
 {
   "server": "eu",
   "game_attached": true,
-  "anti_cheat_mode": "smooth",
+  "process_name": "GenshinImpact.exe",
+  "module_base": "0x140000000",
+  "dry_run": false,
+  "patch_version": "5.3",
+  "offsets": {
+    "damage_boost": "0x1A8B3F0",
+    "auto_collect": "0x1C2D4A0",
+    "highlight": "0x1E5F6B8",
+    "flight": "0x1F7A8C6",
+    "free_skins": "0x209B8E4",
+    "anti_cheat": "0x21BC9D2"
+  },
   "features": {
-    "auto_collect": {
-      "enabled": true,
-      "radius": 500.0,
-      "targets": ["chests", "puzzles", "quest_markers"]
-    },
     "damage_boost": {
       "enabled": true,
-      "multiplier": 2.5,
-      "apply_to": ["atk", "crit"]
+      "multiplier": 2.5
     },
-    "flight": {
+    "auto_collect": {
       "enabled": true,
-      "jump_power": 1.8,
-      "unlimited": true
+      "radius": 500.0
     },
     "highlight": {
       "enabled": true,
-      "objects": ["npc", "item", "enemy"],
       "color": "cyan"
     },
-    "free_skins": {
+    "flight": {
       "enabled": true,
-      "unlock_all": true,
-      "paid_only": false
+      "jump_power": 1.8
+    },
+    "free_skins": {
+      "enabled": true
     },
     "anti_cheat": {
       "enabled": true,
       "movement_smoothing": true,
       "teleport_throttle": 3.0,
-      "speed_cap": 12.0,
-      "region": "eu"
+      "speed_cap": 12.0
     }
-  },
-  "dry_run": true
+  }
 }
