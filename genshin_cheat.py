@@ -25,6 +25,41 @@ def load_config():
         return json.load(f)
 
 
+def validate_config(cfg):
+    """Validate config.json fields: module_base, offsets, feature ranges.
+    Returns a list of error strings (empty list means config is valid)."""
+    errors = []
+
+    # module_base must be valid hex
+    try:
+        int(cfg["module_base"], 16)
+    except (KeyError, ValueError):
+        errors.append("module_base invalid")
+
+    # every offset must be valid hex
+    for name, off in cfg["offsets"].items():
+        try:
+            int(off, 16)
+        except (KeyError, ValueError):
+            errors.append("offset %s invalid" % name)
+
+    # feature ranges must match GUI Spinbox limits
+    if cfg["features"]["damage_boost"]["multiplier"] < 1.0 or cfg["features"]["damage_boost"]["multiplier"] > 100.0:
+        errors.append("damage multiplier out of range")
+    if cfg["features"]["auto_collect"]["radius"] < 100.0 or cfg["features"]["auto_collect"]["radius"] > 5000.0:
+        errors.append("collect radius out of range")
+    if cfg["features"]["flight"]["jump_power"] < 1.0 or cfg["features"]["flight"]["jump_power"] > 20.0:
+        errors.append("jump power out of range")
+    if cfg["features"]["anti_cheat"]["teleport_throttle"] < 1.0 or cfg["features"]["anti_cheat"]["teleport_throttle"] > 30.0:
+        errors.append("teleport throttle out of range")
+    if cfg["features"]["anti_cheat"]["speed_cap"] < 5.0 or cfg["features"]["anti_cheat"]["speed_cap"] > 100.0:
+        errors.append("speed cap out of range")
+    if cfg["features"]["highlight"]["color"] not in ("cyan", "red", "yellow"):
+        errors.append("highlight color invalid")
+
+    return errors
+
+
 def log_action(msg):
     """Log an action to genshin_cheat.log for debugging."""
     with open("genshin_cheat.log", "a", encoding="utf-8") as f:
@@ -445,6 +480,15 @@ class CheatGUI:
 
 def main():
     cfg = load_config()
+    errors = validate_config(cfg)
+    if errors:
+        print("[VALIDATE] config invalid:")
+        for e in errors:
+            print("  - %s" % e)
+        log_action("validate_config: %d errors" % len(errors))
+    else:
+        print("[VALIDATE] config valid")
+        log_action("validate_config: config valid")
 
     # Launch the game automatically via HoYoPlay path
     game_path = r"C:\Program Files\HoYoPlay\games\Genshin Impact game\GenshinImpact.exe"

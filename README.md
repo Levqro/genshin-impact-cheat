@@ -25,6 +25,7 @@
 - **Logging** — все действия логируются в файл `genshin_cheat.log` для отладки.
 - **Process Cleanup** — хэнда процесса закрывается при закрытии GUI, чтобы избежать утечки ресурсов.
 - **Dry Run Toggle** — переключатель в GUI для управления симляционным режимом (`dry_run` в config.json).
+- **Config Validation** — при загрузке config.json проверяются module_base, offsets и диапазоны значений; выводится список ошибок при невалидности.
 - **Robust Write Handling** — `write_memory` возвращает `None` при ошибке, а `describe_write` выводит понятный текст ("wrote N bytes" или "write FAILED").
 
 ## Запуск
