@@ -71,6 +71,11 @@ def validate_config(cfg):
     if not isinstance(cfg["features"]["anti_cheat"]["movement_smoothing"], bool):
         errors.append("movement_smoothing not boolean")
 
+    # every feature enabled flag must be a boolean
+    for name in cfg["features"]:
+        if not isinstance(cfg["features"][name]["enabled"], bool):
+            errors.append("%s enabled not boolean" % name)
+
     return errors
 
 
