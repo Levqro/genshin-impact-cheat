@@ -137,6 +137,21 @@ def apply_damage_boost(cfg, hProcess):
     multiplier = cfg["features"]["damage_boost"]["multiplier"]
 
     base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    
+    # Read current value
+    buf = read_memory(hProcess, base_addr, 4)
+    val = int.from_bytes(buf[:4], "little", signed=False)
+    
+    print("[DB] reading address %s — current value=%d" % (hex(base_addr), val))
+    
+    # Apply multiplier
+    new_val = int(val * multiplier) & 0xFFFFFFFF
+    
+    print("[DB] writing new value=%d (multiplier=%s)" % (new_val, multiplier))
+    
+    packed = new_val.to_bytes(4, "little")
+    written = write_memory(hProcess, base_addr, packed)
+    print("[DB] damage boost applied — %d bytes written" % written)
     buf = read_memory(hProcess, base_addr, 4)
     val = int.from_bytes(buf[:4], "little", signed=False)
     new_val = int(val * multiplier) & 0xFFFFFFFF
@@ -159,6 +174,18 @@ def apply_auto_collect(cfg, hProcess):
     radius = cfg["features"]["auto_collect"]["radius"]
 
     base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    
+    # Read current value
+    buf = read_memory(hProcess, base_addr, 4)
+    val = int.from_bytes(buf[:4], "little", signed=False)
+    
+    print("[AC] reading address %s — current value=%d" % (hex(base_addr), val))
+    
+    # Write new radius as float
+    import struct
+    packed = struct.pack("f", radius)
+    written = write_memory(hProcess, base_addr, packed)
+    print("[AC] auto-collect applied — radius=%s (%d bytes written)" % (radius, written))
     buf = read_memory(hProcess, base_addr, 4)
     print("[AC] auto-collect scanning — radius=%s" % radius)
 
@@ -176,6 +203,21 @@ def apply_flight(cfg, hProcess):
     jump_power = cfg["features"]["flight"]["jump_power"]
 
     base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    
+    # Read current value
+    buf = read_memory(hProcess, base_addr, 4)
+    val = int.from_bytes(buf[:4], "little", signed=False)
+    
+    print("[FL] reading address %s — current value=%d" % (hex(base_addr), val))
+    
+    # Apply jump power multiplier
+    new_val = int(val * jump_power) & 0xFFFFFFFF
+    
+    print("[FL] writing new value=%d (jump=%sx)" % (new_val, jump_power))
+    
+    packed = new_val.to_bytes(4, "little")
+    written = write_memory(hProcess, base_addr, packed)
+    print("[FL] flight applied — %d bytes written" % written)
     buf = read_memory(hProcess, base_addr, 4)
     val = int.from_bytes(buf[:4], "little", signed=False)
     new_val = int(val * jump_power) & 0xFFFFFFFF
@@ -198,6 +240,18 @@ def apply_highlight(cfg, hProcess):
     color = cfg["features"]["highlight"].get("color", "cyan")
 
     base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    
+    # Read current value
+    buf = read_memory(hProcess, base_addr, 4)
+    
+    print("[HL] reading address %s — current bytes=%s" % (hex(base_addr), buf[:4]))
+    
+    # Write color as RGB int
+    import struct
+    color_int = 0x00FFFF if color == "cyan" else 0xFF0000 if color == "red" else 0xFFFF00
+    packed = color_int.to_bytes(4, "little")
+    written = write_memory(hProcess, base_addr, packed)
+    print("[HL] highlight applied — color=%s (%d bytes written)" % (color, written))
     packed = color.encode("utf-8")[:4]
     write_memory(hProcess, base_addr, packed)
     print("[HL] highlight applied — color=%s" % color)
@@ -214,6 +268,16 @@ def apply_free_skins(cfg, hProcess):
 
     offset = int(cfg["offsets"]["free_skins"], 16)
     base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    
+    # Read current value
+    buf = read_memory(hProcess, base_addr, 4)
+    
+    print("[FS] reading address %s — current bytes=%s" % (hex(base_addr), buf[:4]))
+    
+    # Write unlock flag (all FF = unlocked)
+    packed = b"\xFF\xFF\xFF\xFF"
+    written = write_memory(hProcess, base_addr, packed)
+    print("[FS] free skins unlocked — %d bytes written" % written)
     packed = b"\xFF\xFF\xFF\xFF"
     write_memory(hProcess, base_addr, packed)
     print("[FS] free skins unlocked")
@@ -233,6 +297,17 @@ def apply_anti_cheat(cfg, hProcess):
     speed_cap = cfg["features"]["anti_cheat"]["speed_cap"]
 
     base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    
+    # Read current value
+    buf = read_memory(hProcess, base_addr, 4)
+    
+    print("[AC2] reading address %s — current bytes=%s" % (hex(base_addr), buf[:4]))
+    
+    # Write throttle and speed cap as packed values
+    import struct
+    packed = struct.pack("f", throttle) + struct.pack("f", speed_cap)[:4]
+    written = write_memory(hProcess, base_addr, packed[:4])
+    print("[AC2] anti-cheat bypass — throttle=%s speed_cap=%s (%d bytes written)" % (throttle, speed_cap, written))
     packed = int(throttle).to_bytes(4, "little")
     write_memory(hProcess, base_addr, packed)
     print("[AC2] anti-cheat bypass — throttle=%s speed_cap=%s" % (throttle, speed_cap))
