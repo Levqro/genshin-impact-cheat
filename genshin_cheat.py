@@ -60,6 +60,22 @@ def validate_config(cfg):
     return errors
 
 
+def reset_config(cfg):
+    """Reset feature values to defaults and persist to config.json."""
+    cfg["features"]["damage_boost"]["multiplier"] = 100.0
+    cfg["features"]["auto_collect"]["radius"] = 1500.0
+    cfg["features"]["highlight"]["color"] = "cyan"
+    cfg["features"]["flight"]["jump_power"] = 5.0
+    cfg["features"]["anti_cheat"]["teleport_throttle"] = 10.0
+    cfg["features"]["anti_cheat"]["speed_cap"] = 50.0
+    cfg["dry_run"] = False
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+    log_action("reset_config: config reset to defaults")
+    print("[RESET] config reset to defaults")
+    return cfg
+
+
 def log_action(msg):
     """Log an action to genshin_cheat.log for debugging."""
     with open("genshin_cheat.log", "a", encoding="utf-8") as f:
@@ -449,7 +465,29 @@ class CheatGUI:
         self.dry_run_var = IntVar(value=1 if cfg.get("dry_run", False) else 0)
         Checkbutton(frame, text="Dry Run (Simulation)", variable=self.dry_run_var).pack(pady=5)
 
-        Button(frame, text="APPLY FEATURES", command=self.apply).pack(pady=20)
+        Button(frame, text="APPLY FEATURES", command=self.apply).pack(pady=10)
+        Button(frame, text="RESET CONFIG", command=self.reset).pack(pady=10)
+
+    def reset(self):
+        """Reset config and GUI variables to defaults."""
+        self.cfg["features"]["damage_boost"]["multiplier"] = 100.0
+        self.cfg["features"]["auto_collect"]["radius"] = 1500.0
+        self.cfg["features"]["highlight"]["color"] = "cyan"
+        self.cfg["features"]["flight"]["jump_power"] = 5.0
+        self.cfg["features"]["anti_cheat"]["teleport_throttle"] = 10.0
+        self.cfg["features"]["anti_cheat"]["speed_cap"] = 50.0
+        self.cfg["dry_run"] = False
+
+        self.damage_multiplier_var.set(100.0)
+        self.radius_var.set(1500.0)
+        self.highlight_color_var.set("cyan")
+        self.jump_power_var.set(5.0)
+        self.throttle_var.set(10.0)
+        self.speed_cap_var.set(50.0)
+        self.dry_run_var.set(0)
+
+        reset_config(self.cfg)
+        messagebox.showinfo("Reset", "Config reset to defaults.")
 
     def apply(self):
         """Apply features based on toggle states using stored process."""
