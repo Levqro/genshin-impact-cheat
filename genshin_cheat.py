@@ -67,6 +67,10 @@ def validate_config(cfg):
     if cfg["features"]["highlight"]["color"] not in ("cyan", "red", "yellow"):
         errors.append("highlight color invalid")
 
+    # movement_smoothing must be a boolean
+    if not isinstance(cfg["features"]["anti_cheat"]["movement_smoothing"], bool):
+        errors.append("movement_smoothing not boolean")
+
     return errors
 
 
