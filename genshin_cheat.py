@@ -20,9 +20,45 @@ from tkinter import Tk, Label, Button, StringVar, IntVar, DoubleVar, Frame, mess
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config.json")
 
 
+def default_config():
+    """Return default config dict matching config.json structure/values."""
+    return {
+        "server": "eu",
+        "process_name": "GenshinImpact.exe",
+        "module_base": "0x140000000",
+        "dry_run": False,
+        "offsets": {
+            "damage_boost": "0x1A8B3F0",
+            "auto_collect": "0x1C2D4A0",
+            "highlight": "0x1E5F6B8",
+            "flight": "0x1F7A8C6",
+            "free_skins": "0x209B8E4",
+            "anti_cheat": "0x21BC9D2",
+        },
+        "features": {
+            "damage_boost": {"enabled": True, "multiplier": 100.0},
+            "auto_collect": {"enabled": True, "radius": 1500.0},
+            "highlight": {"enabled": True, "color": "cyan"},
+            "flight": {"enabled": True, "jump_power": 5.0},
+            "free_skins": {"enabled": True},
+            "anti_cheat": {
+                "enabled": True,
+                "movement_smoothing": True,
+                "teleport_throttle": 10.0,
+                "speed_cap": 50.0,
+            },
+        },
+    }
+
+
 def load_config():
-    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        print("[CONFIG] config.json missing - using default config")
+        log_action("load_config: config.json missing, using default")
+        return default_config()
 
 
 def validate_config(cfg):

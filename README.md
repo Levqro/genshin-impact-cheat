@@ -33,7 +33,7 @@
 ```
 python genshin_cheat.py
 ```
-Скрипт проверяет запущен ли процесс GenshinImpact.exe:
+Скрипт проверяет запущен ли процесс GenshinImpact.exe. Если config.json отсутствует, используется default_config() с дефолтными значениями.
 - если запущен — real attach + GUI с реальными записями в память
 - если не запущен — dry-run simulation с GUI и логированием
 
