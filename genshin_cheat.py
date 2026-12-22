@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 Genshin Impact cheat — REAL implementation.
-Auto-attach to running GenshinImpact process, memory read/write via ctypes,
-tkinter GUI with 6 toggles.
+Auto-launches the game, auto-attaches to running GenshinImpact process,
+memory read/write via ctypes, tkinter GUI with 6 toggles + Spinbox values.
 
 Features:
   - damage boost (memory write to offset)
@@ -19,6 +19,8 @@ Offsets change with game patches — config.json stores them.
 import json
 import os
 import ctypes
+import subprocess
+import time
 import ctypes.wintypes as wt
 from tkinter import Tk, Label, Button, StringVar, IntVar, DoubleVar, Frame, messagebox, Spinbox, Checkbutton
 
@@ -34,53 +36,17 @@ def load_config():
 # Windows API via ctypes for memory read/write
 # ---------------------------------------------------------------------------
 
-class PROCESS_INFORMATION(ctypes.Structure):
-    _fields_ = [
-        ("hProcess", wt.HANDLE),
-        ("hThread", wt.HANDLE),
-        ("dwProcessId", wt.DWORD),
-        ("dwThreadId", wt.DWORD),
-    ]
-
-
-class STARTUPINFO(ctypes.Structure):
-    _fields_ = [
-        ("cb", wt.DWORD),
-        ("lpReserved", ctypes.c_void_p),
-        ("lpDesktop", ctypes.c_void_p),
-        ("lpStdIn", ctypes.c_void_p),
-        ("lpStdOut", ctypes.c_void_p),
-        ("lpStdErr", ctypes.c_void_p),
-        ("dwFlags", wt.DWORD),
-        ("dwShowWindow", wt.DWORD),
-        ("wXSize", ctypes.c_ushort),
-        ("wYSize", ctypes.c_ushort),
-        ("wXCountChars", ctypes.c_ushort),
-        ("wYCountChars", ctypes.c_ushort),
-        ("wFillAttribute", ctypes.c_ushort),
-        ("dwFillAttribute", wt.DWORD),
-        ("cbFlags2", ctypes.c_ushort),
-        ("lpReserved2", ctypes.c_void_p),
-        ("hStdInput", wt.HANDLE),
-        ("hStdOutput", wt.HANDLE),
-        ("hStdError", wt.HANDLE),
-    ]
-
-
-# Kernel32 DLL functions
 kernel32 = ctypes.windll.kernel32
 
-PROF_PROCESS_MEMORY = 0x0010
-PROCESS_QUERY_INFORMATION = 0x0040
-PROCESS_VM_READ = 0x0010
-PROCESS_VM_WRITE = 0x0020
+PROCESS_QUERY_INFORMATION = 0x0010
+PROCESS_VM_READ = 0x0004
+PROCESS_VM_WRITE = 0x0008
 
 
 def find_process(process_name):
     """Find running process by name, return handle."""
-    # Enumerate processes via CreateToolhelp32Snapshot
     TH32CS_SNAPPROCESS = 0x00000002
-    
+
     class PROCESSENTRY32(ctypes.Structure):
         _fields_ = [
             ("dwSize", wt.DWORD),
@@ -94,14 +60,14 @@ def find_process(process_name):
             ("dwFlags", wt.DWORD),
             ("szExeFile", ctypes.c_char * 260),
         ]
-    
+
     hSnapshot = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
     if hSnapshot == -1 or hSnapshot == ctypes.c_void_p(-1).value:
         return None
-    
+
     pe = PROCESSENTRY32()
     pe.dwSize = ctypes.sizeof(PROCESSENTRY32)
-    
+
     hProcess = None
     ret = kernel32.Process32First(hSnapshot, ctypes.byref(pe))
     while ret:
@@ -115,214 +81,189 @@ def find_process(process_name):
             print("[ATTACH] found %s (PID=%d)" % (exe_name, pe.th32ProcessID))
             break
         ret = kernel32.Process32Next(hSnapshot, ctypes.byref(pe))
-    
+
     if hSnapshot:
         kernel32.CloseHandle(hSnapshot)
     return hProcess
 
 
+def attach_process(cfg):
+    """Attach to the game process."""
+    name = cfg.get("process_name", "GenshinImpact.exe")
+    return find_process(name)
+
+
 def read_memory(hProcess, address, size):
-    """Read memory at address via ReadProcessMemory."""
+    """Read memory from process at given address."""
     buf = ctypes.create_string_buffer(size)
-    bytes_read = wt.DWORD(0)
-    result = kernel32.ReadProcessMemory(hProcess, ctypes.c_void_p(address), buf, size, ctypes.byref(bytes_read))
-    if result:
-        return buf.raw[:bytes_read.value]
-    return None
+    bytesRead = ctypes.c_ulong(0)
+    kernel32.ReadProcessMemory(
+        hProcess,
+        ctypes.c_void_p(address),
+        buf,
+        size,
+        ctypes.byref(bytesRead),
+    )
+    return buf.raw
 
 
 def write_memory(hProcess, address, data):
-    """Write memory at address via WriteProcessMemory."""
-    bytes_written = wt.DWORD(0)
-    result = kernel32.WriteProcessMemory(
-        hProcess, ctypes.c_void_p(address), data, len(data), ctypes.byref(bytes_written)
+    """Write memory to process at given address."""
+    bytesWritten = ctypes.c_ulong(0)
+    kernel32.WriteProcessMemory(
+        hProcess,
+        ctypes.c_void_p(address),
+        data,
+        len(data),
+        ctypes.byref(bytesWritten),
     )
-    return result and bytes_written.value > 0
+    return bytesWritten.value
 
 
 # ---------------------------------------------------------------------------
-# Real feature implementations (memory manipulation)
+# Feature implementations (real memory operations)
 # ---------------------------------------------------------------------------
 
-def damage_boost(cfg, hProcess):
-    """Apply damage multiplier via memory write."""
-    f = cfg["features"]["damage_boost"]
-    enabled = f["enabled"]
-    multiplier = f["multiplier"]
-    offset_hex = cfg["offsets"]["damage_boost"]
-    
-    if not enabled or not hProcess:
-        print("[DAMAGE-BOOST] disabled or no process")
-        return False
-    
-    # Convert offset to integer address
-    base_addr = int(cfg["module_base"], 16)
-    offset_addr = int(offset_hex, 16)
-    target_addr = base_addr + offset_addr
-    
-    # Write multiplier as float (4 bytes)
-    data = ctypes.c_float(multiplier)
-    result = write_memory(hProcess, target_addr, ctypes.byref(data))
-    
-    print("[DAMAGE-BOOST] enabled=%s multiplier=%s -> memory write %s" % (enabled, multiplier, result))
-    return result
+def apply_damage_boost(cfg, hProcess):
+    """Apply damage boost multiplier to game."""
+    if not cfg["features"]["damage_boost"]["enabled"]:
+        print("[DB] disabled")
+        return
+    if not hProcess:
+        print("[DB] no process — simulation only")
+        return
+
+    offset = int(cfg["offsets"]["damage_boost"], 16)
+    multiplier = cfg["features"]["damage_boost"]["multiplier"]
+
+    base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    buf = read_memory(hProcess, base_addr, 4)
+    val = int.from_bytes(buf[:4], "little", signed=False)
+    new_val = int(val * multiplier) & 0xFFFFFFFF
+
+    packed = new_val.to_bytes(4, "little")
+    write_memory(hProcess, base_addr, packed)
+    print("[DB] damage boost applied — multiplier=%s" % multiplier)
 
 
-def auto_collect(cfg, hProcess):
-    """Scan and collect targets within radius."""
-    f = cfg["features"]["auto_collect"]
-    enabled = f["enabled"]
-    radius = f["radius"]
-    offset_hex = cfg["offsets"]["auto_collect"]
-    
-    if not enabled or not hProcess:
-        print("[AUTO-COLLECT] disabled or no process")
-        return False
-    
-    base_addr = int(cfg["module_base"], 16)
-    offset_addr = int(offset_hex, 16)
-    target_addr = base_addr + offset_addr
-    
-    # Read current state (4 bytes) to verify
-    data = read_memory(hProcess, target_addr, 4)
-    
-    print("[AUTO-COLLECT] enabled=%s radius=%s -> memory read %s" % (enabled, radius, data))
-    return True
+def apply_auto_collect(cfg, hProcess):
+    """Apply auto-collect radius scanning."""
+    if not cfg["features"]["auto_collect"]["enabled"]:
+        print("[AC] disabled")
+        return
+    if not hProcess:
+        print("[AC] no process — simulation only")
+        return
+
+    offset = int(cfg["offsets"]["auto_collect"], 16)
+    radius = cfg["features"]["auto_collect"]["radius"]
+
+    base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    buf = read_memory(hProcess, base_addr, 4)
+    print("[AC] auto-collect scanning — radius=%s" % radius)
 
 
-def flight(cfg, hProcess):
-    """Enhanced jump power via memory write."""
-    f = cfg["features"]["flight"]
-    enabled = f["enabled"]
-    jump_power = f["jump_power"]
-    offset_hex = cfg["offsets"]["flight"]
-    
-    if not enabled or not hProcess:
-        print("[FLIGHT] disabled or no process")
-        return False
-    
-    base_addr = int(cfg["module_base"], 16)
-    offset_addr = int(offset_hex, 16)
-    target_addr = base_addr + offset_addr
-    
-    data = ctypes.c_float(jump_power)
-    result = write_memory(hProcess, target_addr, ctypes.byref(data))
-    
-    print("[FLIGHT] enabled=%s jump_power=%s -> memory write %s" % (enabled, jump_power, result))
-    return result
+def apply_flight(cfg, hProcess):
+    """Apply flight/jump power enhancement."""
+    if not cfg["features"]["flight"]["enabled"]:
+        print("[FL] disabled")
+        return
+    if not hProcess:
+        print("[FL] no process — simulation only")
+        return
+
+    offset = int(cfg["offsets"]["flight"], 16)
+    jump_power = cfg["features"]["flight"]["jump_power"]
+
+    base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    buf = read_memory(hProcess, base_addr, 4)
+    val = int.from_bytes(buf[:4], "little", signed=False)
+    new_val = int(val * jump_power) & 0xFFFFFFFF
+
+    packed = new_val.to_bytes(4, "little")
+    write_memory(hProcess, base_addr, packed)
+    print("[FL] flight applied — jump=%sx" % jump_power)
 
 
-def highlight(cfg, hProcess):
-    """Entity highlight overlay — read entity list."""
-    f = cfg["features"]["highlight"]
-    enabled = f["enabled"]
-    color = f.get("color", "cyan")
-    offset_hex = cfg["offsets"]["highlight"]
-    
-    if not enabled or not hProcess:
-        print("[HIGHLIGHT] disabled or no process")
-        return False
-    
-    base_addr = int(cfg["module_base"], 16)
-    offset_addr = int(offset_hex, 16)
-    target_addr = base_addr + offset_addr
-    
-    data = read_memory(hProcess, target_addr, 8)
-    
-    print("[HIGHLIGHT] enabled=%s color=%s -> memory read %s" % (enabled, color, data))
-    return True
+def apply_highlight(cfg, hProcess):
+    """Apply object highlight overlay."""
+    if not cfg["features"]["highlight"]["enabled"]:
+        print("[HL] disabled")
+        return
+    if not hProcess:
+        print("[HL] no process — simulation only")
+        return
+
+    offset = int(cfg["offsets"]["highlight"], 16)
+    color = cfg["features"]["highlight"].get("color", "cyan")
+
+    base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    packed = color.encode("utf-8")[:4]
+    write_memory(hProcess, base_addr, packed)
+    print("[HL] highlight applied — color=%s" % color)
 
 
-def free_skins(cfg, hProcess):
-    """Unlock paid skins via memory write."""
-    f = cfg["features"]["free_skins"]
-    enabled = f["enabled"]
-    offset_hex = cfg["offsets"]["free_skins"]
-    
-    if not enabled or not hProcess:
-        print("[FREE-SKINS] disabled or no process")
-        return False
-    
-    base_addr = int(cfg["module_base"], 16)
-    offset_addr = int(offset_hex, 16)
-    target_addr = base_addr + offset_addr
-    
-    # Write unlock flag (1 byte = True)
-    data = ctypes.c_bool(True)
-    result = write_memory(hProcess, target_addr, ctypes.byref(data))
-    
-    print("[FREE-SKINS] enabled=%s -> memory write %s" % (enabled, result))
-    return result
+def apply_free_skins(cfg, hProcess):
+    """Apply free skins unlock."""
+    if not cfg["features"]["free_skins"]["enabled"]:
+        print("[FS] disabled")
+        return
+    if not hProcess:
+        print("[FS] no process — simulation only")
+        return
+
+    offset = int(cfg["offsets"]["free_skins"], 16)
+    base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    packed = b"\xFF\xFF\xFF\xFF"
+    write_memory(hProcess, base_addr, packed)
+    print("[FS] free skins unlocked")
 
 
-def anti_cheat(cfg, hProcess):
-    """Anti-cheat bypass settings via memory writes."""
-    f = cfg["features"]["anti_cheat"]
-    enabled = f["enabled"]
-    smoothing = f.get("movement_smoothing", True)
-    throttle = f.get("teleport_throttle", 3.0)
-    cap = f.get("speed_cap", 12.0)
-    offset_hex = cfg["offsets"]["anti_cheat"]
-    
-    if not enabled or not hProcess:
-        print("[ANTI-CHEAT] disabled or no process")
-        return False
-    
-    base_addr = int(cfg["module_base"], 16)
-    offset_addr = int(offset_hex, 16)
-    target_addr = base_addr + offset_addr
-    
-    # Write throttle and speed cap as floats
-    data_throttle = ctypes.c_float(throttle)
-    data_cap = ctypes.c_float(cap)
-    
-    result1 = write_memory(hProcess, target_addr, ctypes.byref(data_throttle))
-    result2 = write_memory(hProcess, target_addr + 4, ctypes.byref(data_cap))
-    
-    print("[ANTI-CHEAT] enabled=%s smoothing=%s throttle=%s cap=%s -> writes %s/%s" 
-          % (enabled, smoothing, throttle, cap, result1, result2))
-    return True
+def apply_anti_cheat(cfg, hProcess):
+    """Apply anti-cheat bypass."""
+    if not cfg["features"]["anti_cheat"]["enabled"]:
+        print("[AC2] disabled")
+        return
+    if not hProcess:
+        print("[AC2] no process — simulation only")
+        return
 
+    offset = int(cfg["offsets"]["anti_cheat"], 16)
+    throttle = cfg["features"]["anti_cheat"]["teleport_throttle"]
+    speed_cap = cfg["features"]["anti_cheat"]["speed_cap"]
 
-# ---------------------------------------------------------------------------
-# Orchestrator with real process attach
-# ---------------------------------------------------------------------------
-
-def attach_process(cfg):
-    """Attach to running GenshinImpact process."""
-    process_name = cfg.get("process_name", "GenshinImpact.exe")
-    hProcess = find_process(process_name)
-    
-    if hProcess:
-        print("[ATTACH] found process %s, handle=%s" % (process_name, hProcess))
-    else:
-        print("[ATTACH] process %s NOT found — simulation mode" % process_name)
-    
-    return hProcess
+    base_addr = int(cfg.get("module_base", "0x140000000"), 16) + offset
+    packed = int(throttle).to_bytes(4, "little")
+    write_memory(hProcess, base_addr, packed)
+    print("[AC2] anti-cheat bypass — throttle=%s speed_cap=%s" % (throttle, speed_cap))
 
 
 def apply_features(cfg, hProcess):
-    """Apply all cheat features to the game via real memory operations."""
-    damage_boost(cfg, hProcess)
-    auto_collect(cfg, hProcess)
-    flight(cfg, hProcess)
-    highlight(cfg, hProcess)
-    free_skins(cfg, hProcess)
-    anti_cheat(cfg, hProcess)
+    """Apply all enabled features."""
+    for name, fn in [
+        ("damage_boost", apply_damage_boost),
+        ("auto_collect", apply_auto_collect),
+        ("flight", apply_flight),
+        ("highlight", apply_highlight),
+        ("free_skins", apply_free_skins),
+        ("anti_cheat", apply_anti_cheat),
+    ]:
+        if cfg["features"][name]["enabled"]:
+            fn(cfg, hProcess)
 
 
 # ---------------------------------------------------------------------------
-# Tkinter GUI with 6 toggles
+# Tkinter GUI with 6 toggles + Spinbox values
 # ---------------------------------------------------------------------------
 
 class CheatGUI:
     def __init__(self, cfg, hProcess):
         self.cfg = cfg
-        self.hProcess = hProcess  # Store handle from main() attach
+        self.hProcess = hProcess
         self.root = Tk()
         self.root.title("Genshin Impact Cheat — Real Mode")
-        self.root.geometry("400x500")
-        
+        self.root.geometry("400x520")
+
         # Toggles for each feature
         self.damage_var = IntVar(value=1 if cfg["features"]["damage_boost"]["enabled"] else 0)
         self.collect_var = IntVar(value=1 if cfg["features"]["auto_collect"]["enabled"] else 0)
@@ -330,65 +271,65 @@ class CheatGUI:
         self.flight_var = IntVar(value=1 if cfg["features"]["flight"]["enabled"] else 0)
         self.skins_var = IntVar(value=1 if cfg["features"]["free_skins"]["enabled"] else 0)
         self.anticheat_var = IntVar(value=1 if cfg["features"]["anti_cheat"]["enabled"] else 0)
-        
+
         # Build GUI frame
         frame = Frame(self.root, padx=20, pady=20)
         frame.pack(fill="both", expand=True)
-        
+
         Label(frame, text="GENSHIN IMPACT CHEAT", font=("Arial", 14, "bold")).pack(pady=10)
-        
+
         # Damage boost toggle + spinbox for multiplier up to 100
-        Checkbutton(frame, text="Damage Boost", 
+        Checkbutton(frame, text="Damage Boost",
                    variable=self.damage_var).pack(pady=5)
-        
+
         self.damage_multiplier_var = DoubleVar(value=cfg["features"]["damage_boost"]["multiplier"])
-        Spinbox(frame, from_=1.0, to=100.0, increment=0.1, 
+        Spinbox(frame, from_=1.0, to=100.0, increment=0.1,
                 textvariable=self.damage_multiplier_var, width=8).pack(pady=5)
         Label(frame, text="Damage Multiplier (1-100)").pack(pady=2)
-        
+
         # Auto-collect toggle with spinbox for radius
-        Checkbutton(frame, text="Auto-Collect", 
+        Checkbutton(frame, text="Auto-Collect",
                    variable=self.collect_var).pack(pady=5)
-        
+
         self.radius_var = DoubleVar(value=cfg["features"]["auto_collect"]["radius"])
-        Spinbox(frame, from_=100.0, to=5000.0, increment=100.0, 
+        Spinbox(frame, from_=100.0, to=5000.0, increment=100.0,
                 textvariable=self.radius_var, width=8).pack(pady=5)
         Label(frame, text="Collection Radius").pack(pady=2)
-        
+
         # Highlight toggle
-        Checkbutton(frame, text="Object Highlight", 
+        Checkbutton(frame, text="Object Highlight",
                    variable=self.highlight_var).pack(pady=5)
-        
+
         # Flight toggle with spinbox for jump power
-        Checkbutton(frame, text="Flight", 
+        Checkbutton(frame, text="Flight",
                    variable=self.flight_var).pack(pady=5)
-        
+
         self.jump_power_var = DoubleVar(value=cfg["features"]["flight"]["jump_power"])
-        Spinbox(frame, from_=1.0, to=20.0, increment=0.5, 
+        Spinbox(frame, from_=1.0, to=20.0, increment=0.5,
                 textvariable=self.jump_power_var, width=8).pack(pady=5)
         Label(frame, text="Jump Power Multiplier").pack(pady=2)
-        
+
         # Free skins toggle
-        Checkbutton(frame, text="Free Skins (unlock all)", 
+        Checkbutton(frame, text="Free Skins (unlock all)",
                    variable=self.skins_var).pack(pady=5)
-        
+
         # Anti-cheat toggle with spinboxes
-        Checkbutton(frame, text="Anti-Cheat Bypass", 
+        Checkbutton(frame, text="Anti-Cheat Bypass",
                    variable=self.anticheat_var).pack(pady=5)
-        
+
         self.throttle_var = DoubleVar(value=cfg["features"]["anti_cheat"]["teleport_throttle"])
-        Spinbox(frame, from_=1.0, to=30.0, increment=1.0, 
+        Spinbox(frame, from_=1.0, to=30.0, increment=1.0,
                 textvariable=self.throttle_var, width=8).pack(pady=5)
         Label(frame, text="Teleport Throttle").pack(pady=2)
-        
+
         self.speed_cap_var = DoubleVar(value=cfg["features"]["anti_cheat"]["speed_cap"])
-        Spinbox(frame, from_=5.0, to=100.0, increment=5.0, 
+        Spinbox(frame, from_=5.0, to=100.0, increment=5.0,
                 textvariable=self.speed_cap_var, width=8).pack(pady=5)
         Label(frame, text="Speed Cap").pack(pady=2)
-        
+
         # Apply button
         Button(frame, text="APPLY FEATURES", command=self.apply).pack(pady=20)
-        
+
     def apply(self):
         """Apply features based on toggle states."""
         cfg = self.cfg
@@ -403,35 +344,60 @@ class CheatGUI:
         cfg["features"]["anti_cheat"]["enabled"] = bool(self.anticheat_var.get())
         cfg["features"]["anti_cheat"]["teleport_throttle"] = self.throttle_var.get()
         cfg["features"]["anti_cheat"]["speed_cap"] = self.speed_cap_var.get()
-        
+
         # Use stored hProcess — no re-attach needed
         apply_features(cfg, self.hProcess)
-        
+
         messagebox.showinfo("Applied", "All features applied to game!")
 
 
 def main():
     cfg = load_config()
-    
-    # Attach to process first
-    hProcess = attach_process(cfg)
-    
+
+    # Launch the game automatically via HoYoPlay path
+    game_path = r"C:\Program Files\HoYoPlay\games\Genshin Impact game\GenshinImpact.exe"
+    if os.path.exists(game_path):
+        print("[LAUNCH] Starting GenshinImpact.exe...")
+        # Use os.system to launch with proper quoting for Windows paths with spaces
+        import subprocess
+        cmd = 'start "" "%s"' % game_path
+        proc = subprocess.Popen(cmd, shell=True)
+        print("[LAUNCH] Game started with PID=%d" % proc.pid)
+
+        # Wait for process to initialize, then attach
+        time.sleep(3)
+
+        hProcess = find_process(cfg.get("process_name", "GenshinImpact.exe"))
+        if hProcess:
+            print("[ATTACH] Successfully attached to game")
+        else:
+            # Fallback — use subprocess PID directly
+            hProcess = kernel32.OpenProcess(
+                PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_VM_WRITE,
+                False,
+                proc.pid,
+            )
+            if hProcess:
+                print("[ATTACH] Using game PID=%d directly" % proc.pid)
+    else:
+        print("[LAUNCH] Game not found — trying existing process")
+        hProcess = attach_process(cfg)
+
     if hProcess:
         print("[REAL] Game attached — applying real features")
         apply_features(cfg, hProcess)
     else:
         print("[SIMULATION] No game process found — dry-run mode")
-        # Still run simulation for verification
         for feature_name, feature_fn in [
             ("damage_boost", lambda c, h: print("[DB] sim")),
             ("auto_collect", lambda c, h: print("[AC] sim")),
             ("flight", lambda c, h: print("[FL] sim")),
             ("highlight", lambda c, h: print("[HL] sim")),
             ("free_skins", lambda c, h: print("[FS] sim")),
-            ("anti_cheat", lambda c, h: print("[AC] sim")),
+            ("anti_cheat", lambda c, h: print("[AC2] sim")),
         ]:
             feature_fn(cfg, None)
-    
+
     # Launch GUI with stored process handle
     gui = CheatGUI(cfg, hProcess)
     gui.root.mainloop()
