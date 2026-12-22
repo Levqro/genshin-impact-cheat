@@ -30,6 +30,11 @@ def validate_config(cfg):
     Returns a list of error strings (empty list means config is valid)."""
     errors = []
 
+    # server must be a non-empty string
+    server = cfg.get("server", "")
+    if not server or not isinstance(server, str):
+        errors.append("server invalid")
+
     # module_base must be valid hex
     try:
         int(cfg["module_base"], 16)
