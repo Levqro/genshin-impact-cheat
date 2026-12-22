@@ -97,26 +97,30 @@ def read_memory(hProcess, address, size):
     """Read memory from process at given address."""
     buf = ctypes.create_string_buffer(size)
     bytesRead = ctypes.c_ulong(0)
-    kernel32.ReadProcessMemory(
+    result = kernel32.ReadProcessMemory(
         hProcess,
         ctypes.c_void_p(address),
         buf,
         size,
         ctypes.byref(bytesRead),
     )
-    return buf.raw
+    if result == 0:
+        print("[WARN] Read failed at %s - GetLastError=%d" % (hex(address), kernel32.GetLastError()))
+    return buf.raw[:bytesRead.value]
 
 
 def write_memory(hProcess, address, data):
     """Write memory to process at given address."""
     bytesWritten = ctypes.c_ulong(0)
-    kernel32.WriteProcessMemory(
+    result = kernel32.WriteProcessMemory(
         hProcess,
         ctypes.c_void_p(address),
         data,
         len(data),
         ctypes.byref(bytesWritten),
     )
+    if result == 0:
+        print("[WARN] Write failed at %s - GetLastError=%d" % (hex(address), kernel32.GetLastError()))
     return bytesWritten.value
 
 
