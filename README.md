@@ -6,18 +6,24 @@
 - `README.md` — это файл
 
 ## Функции (6 переключателей в GUI)
-1. **Damage Boost** — множитель урона (2.5x к ATK и крит), запись через offset.
-2. **Auto-Collect** — радиус сканирования и сбор целей.
-3. **Object Highlight** — подсветка объектов (NPC, предметы, враги) с цветом.
-4. **Flight** — усиленный прыжок (jump_power 1.8x).
+1. **Damage Boost** — множитель урона (100x к ATK и крит), запись через offset.
+2. **Auto-Collect** — радиус сканирования (1500) и сбор целей.
+3. **Object Highlight** — подсветка объектов (NPC, предметы, враги) с цветом (cyan).
+4. **Flight** — усиленный прыжок (jump_power 5.0x).
 5. **Free Skins** — разблокировка всех платных скинов бесплатно.
-6. **Anti-Cheat Bypass** — сглаживание движения, троттлинг телепортов, ограничение скорости для сервера EU.
+6. **Anti-Cheat Bypass** — сглаживание движения, троттлинг телепортов (10.0), ограничение скорости (50.0) для сервера EU.
 
 ## Реальная реализация
 - **Windows API** через `ctypes`: `CreateToolhelp32Snapshot` для поиска PID процесса GenshinImpact.exe, `OpenProcess` для хэнда, `ReadProcessMemory` / `WriteProcessMemory` для чтения/записи памяти.
 - **tkinter GUI** с 6 переключателями (toggle/Checkbutton), кнопкой "Apply Cheat".
 - **Offset** из `config.json`: каждый функция имеет смещение (`offsets`), вычисляется как `module_base + offset`.
 - **dry-run** — если процесс игры не запущен, скрипт работает в симляционном режиме.
+
+## New Features (additions)
+- **Save Config** — при нажатии "APPLY FEATURES" изменения из GUI сохраняются в config.json автоматически.
+- **Highlight Color Selection** — Combobox для выбора цвета подсветки (cyan/red/yellow).
+- **Logging** — все действия логируются в файл `genshin_cheat.log` для отладки.
+- **Process Cleanup** — хэнда процесса закрывается при закрытии GUI, чтобы избежать утечки ресурсов.
 
 ## Запуск
 ```
@@ -43,12 +49,12 @@ python genshin_cheat.py
     "anti_cheat": "0x21BC9D2"
   },
   "features": {
-    "damage_boost": { "enabled": true, "multiplier": 2.5 },
-    "auto_collect": { "enabled": true, "radius": 500.0 },
+    "damage_boost": { "enabled": true, "multiplier": 100.0 },
+    "auto_collect": { "enabled": true, "radius": 1500.0 },
     "highlight": { "enabled": true, "color": "cyan" },
-    "flight": { "enabled": true, "jump_power": 1.8 },
+    "flight": { "enabled": true, "jump_power": 5.0 },
     "free_skins": { "enabled": true },
-    "anti_cheat": { "enabled": true, "movement_smoothing": true, "teleport_throttle": 3.0, "speed_cap": 12.0 }
+    "anti_cheat": { "enabled": true, "movement_smoothing": true, "teleport_throttle": 10.0, "speed_cap": 50.0 }
   }
 }
 ```
