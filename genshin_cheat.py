@@ -35,6 +35,11 @@ def validate_config(cfg):
     if not server or not isinstance(server, str):
         errors.append("server invalid")
 
+    # process_name must be a non-empty string
+    process_name = cfg.get("process_name", "")
+    if not process_name or not isinstance(process_name, str):
+        errors.append("process_name invalid")
+
     # module_base must be valid hex
     try:
         int(cfg["module_base"], 16)
