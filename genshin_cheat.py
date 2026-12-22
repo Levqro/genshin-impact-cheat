@@ -20,7 +20,7 @@ import json
 import os
 import ctypes
 import ctypes.wintypes as wt
-from tkinter import Tk, Label, Button, StringVar, IntVar, Frame, messagebox
+from tkinter import Tk, Label, Button, StringVar, IntVar, DoubleVar, Frame, messagebox, Spinbox, Checkbutton
 
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config.json")
 
@@ -96,7 +96,7 @@ def find_process(process_name):
         ]
     
     hSnapshot = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
-    if hSnapshot == -1:
+    if hSnapshot == -1 or hSnapshot == ctypes.c_void_p(-1).value:
         return None
     
     pe = PROCESSENTRY32()
@@ -105,16 +105,19 @@ def find_process(process_name):
     hProcess = None
     ret = kernel32.Process32First(hSnapshot, ctypes.byref(pe))
     while ret:
-        if pe.szExeFile.decode("utf-8", errors="ignore") == process_name:
+        exe_name = pe.szExeFile.decode("utf-8", errors="ignore").strip()
+        if "GenshinImpact" in exe_name or exe_name.lower() == process_name.lower():
             hProcess = kernel32.OpenProcess(
                 PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_VM_WRITE,
                 False,
                 pe.th32ProcessID,
             )
+            print("[ATTACH] found %s (PID=%d)" % (exe_name, pe.th32ProcessID))
             break
         ret = kernel32.Process32Next(hSnapshot, ctypes.byref(pe))
     
-    kernel32.CloseHandle(hSnapshot)
+    if hSnapshot:
+        kernel32.CloseHandle(hSnapshot)
     return hProcess
 
 
@@ -333,11 +336,14 @@ class CheatGUI:
         
         Label(frame, text="GENSHIN IMPACT CHEAT", font=("Arial", 14, "bold")).pack(pady=10)
         
-        # Damage boost toggle
-        Frame(frame).pack()
-        from tkinter import Checkbutton
-        Checkbutton(frame, text="Damage Boost (x%s)" % cfg["features"]["damage_boost"]["multiplier"], 
+        # Damage boost toggle + spinbox for multiplier up to 100
+        Checkbutton(frame, text="Damage Boost", 
                    variable=self.damage_var).pack(pady=5)
+        
+        self.damage_multiplier_var = DoubleVar(value=cfg["features"]["damage_boost"]["multiplier"])
+        Spinbox(frame, from_=1.0, to=100.0, increment=0.1, 
+                textvariable=self.damage_multiplier_var, width=8).pack(pady=5)
+        Label(frame, text="Damage Multiplier (1-100)").pack(pady=2)
         
         # Auto-collect toggle
         Checkbutton(frame, text="Auto-Collect (radius=%s)" % cfg["features"]["auto_collect"]["radius"], 
@@ -369,6 +375,7 @@ class CheatGUI:
         # Update config based on toggles
         cfg = self.cfg
         cfg["features"]["damage_boost"]["enabled"] = bool(self.damage_var.get())
+        cfg["features"]["damage_boost"]["multiplier"] = self.damage_multiplier_var.get()
         cfg["features"]["auto_collect"]["enabled"] = bool(self.collect_var.get())
         cfg["features"]["highlight"]["enabled"] = bool(self.highlight_var.get())
         cfg["features"]["flight"]["enabled"] = bool(self.flight_var.get())

@@ -16,7 +16,7 @@
   "features": {
     "damage_boost": {
       "enabled": true,
-      "multiplier": 2.5
+      "multiplier": 100.0
     },
     "auto_collect": {
       "enabled": true,
