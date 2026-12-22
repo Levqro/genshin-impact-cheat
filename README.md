@@ -24,6 +24,8 @@
 - **Highlight Color Selection** — Combobox для выбора цвета подсветки (cyan/red/yellow).
 - **Logging** — все действия логируются в файл `genshin_cheat.log` для отладки.
 - **Process Cleanup** — хэнда процесса закрывается при закрытии GUI, чтобы избежать утечки ресурсов.
+- **Dry Run Toggle** — переключатель в GUI для управления симляционным режимом (`dry_run` в config.json).
+- **Robust Write Handling** — `write_memory` возвращает `None` при ошибке, а `describe_write` выводит понятный текст ("wrote N bytes" или "write FAILED").
 
 ## Запуск
 ```

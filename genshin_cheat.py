@@ -165,6 +165,7 @@ def read_memory(hProcess, address, size):
     if result == 0:
         print("[WARN] Read failed at %s - GetLastError=%d" % (
             hex(address), kernel32.GetLastError()))
+        return None
     return buf.raw[:bytesRead.value]
 
 
@@ -181,7 +182,15 @@ def write_memory(hProcess, address, data):
     if result == 0:
         print("[WARN] Write failed at %s - GetLastError=%d" % (
             hex(address), kernel32.GetLastError()))
+        return None
     return bytesWritten.value
+
+
+def describe_write(written):
+    """Return a human-readable string describing a memory write result."""
+    if written is None:
+        return "write FAILED"
+    return "wrote %d bytes" % written
 
 
 # ---------------------------------------------------------------------------
@@ -203,19 +212,22 @@ def apply_damage_boost(cfg, hProcess, base_addr):
 
     # Read current damage value from game memory
     buf = read_memory(hProcess, addr, 4)
-    val = int.from_bytes(buf[:min(4, len(buf))], "little", signed=False)
-
-    # If current value is zero, use nonzero baseline so change is visible
-    if val == 0:
+    if buf is None:
         val = int(multiplier * 10)
+        print("[DB] read failed - baseline=%d" % val)
+    else:
+        val = int.from_bytes(buf[:min(4, len(buf))], "little", signed=False)
+        # If current value is zero, use nonzero baseline so change is visible
+        if val == 0:
+            val = int(multiplier * 10)
 
     new_val = int(val * multiplier) & 0xFFFFFFFF
 
     packed = new_val.to_bytes(4, "little")
     written = write_memory(hProcess, addr, packed)
 
-    print("[DB] damage %s -> %d (mult=%s, %d bytes)" % (
-        hex(addr), new_val, multiplier, written))
+    print("[DB] damage %s -> %d (mult=%s, %s)" % (
+        hex(addr), new_val, multiplier, describe_write(written)))
 
 
 def apply_auto_collect(cfg, hProcess, base_addr):
@@ -234,7 +246,7 @@ def apply_auto_collect(cfg, hProcess, base_addr):
     packed = struct.pack("f", radius)
     written = write_memory(hProcess, addr, packed)
 
-    print("[AC] collect radius=%s -> %d bytes" % (radius, written))
+    print("[AC] collect radius=%s -> %s" % (radius, describe_write(written)))
 
 
 def apply_flight(cfg, hProcess, base_addr):
@@ -253,7 +265,7 @@ def apply_flight(cfg, hProcess, base_addr):
     packed = struct.pack("f", jump_power)
     written = write_memory(hProcess, addr, packed)
 
-    print("[FL] jump=%sx -> %d bytes" % (jump_power, written))
+    print("[FL] jump=%sx -> %s" % (jump_power, describe_write(written)))
 
 
 def apply_highlight(cfg, hProcess, base_addr):
@@ -273,7 +285,7 @@ def apply_highlight(cfg, hProcess, base_addr):
     packed = color_int.to_bytes(4, "little")
     written = write_memory(hProcess, addr, packed)
 
-    print("[HL] highlight color=%s -> %d bytes" % (color, written))
+    print("[HL] highlight color=%s -> %s" % (color, describe_write(written)))
 
 
 def apply_free_skins(cfg, hProcess, base_addr):
@@ -290,12 +302,16 @@ def apply_free_skins(cfg, hProcess, base_addr):
 
     # Read old value, print it, then write unlock flag (all FF = unlocked)
     buf = read_memory(hProcess, addr, 4)
-    old_val = int.from_bytes(buf[:min(4, len(buf))], "little", signed=False)
-    print("[FS] old value=%d at %s" % (old_val, hex(addr)))
+    if buf is None:
+        old_val = 0
+        print("[FS] read failed - old value=0 at %s" % hex(addr))
+    else:
+        old_val = int.from_bytes(buf[:min(4, len(buf))], "little", signed=False)
+        print("[FS] old value=%d at %s" % (old_val, hex(addr)))
     packed = b"\xFF\xFF\xFF\xFF"
     written = write_memory(hProcess, addr, packed)
 
-    print("[FS] skins unlocked at %s - %d bytes" % (hex(addr), written))
+    print("[FS] skins unlocked at %s - %s" % (hex(addr), describe_write(written)))
 
 
 def apply_anti_cheat(cfg, hProcess, base_addr):
@@ -315,8 +331,8 @@ def apply_anti_cheat(cfg, hProcess, base_addr):
     packed = struct.pack("f", throttle) + struct.pack("f", speed_cap)
     written = write_memory(hProcess, addr, packed)
 
-    print("[AC2] bypass thr=%s cap=%s -> %d bytes" % (
-        throttle, speed_cap, written))
+    print("[AC2] bypass thr=%s cap=%s -> %s" % (
+        throttle, speed_cap, describe_write(written)))
 
 
 def apply_features(cfg, hProcess):
@@ -395,6 +411,9 @@ class CheatGUI:
                 textvariable=self.speed_cap_var, width=8).pack(pady=5)
         Label(frame, text="Speed Cap").pack(pady=2)
 
+        self.dry_run_var = IntVar(value=1 if cfg.get("dry_run", False) else 0)
+        Checkbutton(frame, text="Dry Run (Simulation)", variable=self.dry_run_var).pack(pady=5)
+
         Button(frame, text="APPLY FEATURES", command=self.apply).pack(pady=20)
 
     def apply(self):
@@ -412,6 +431,7 @@ class CheatGUI:
         cfg["features"]["anti_cheat"]["enabled"] = bool(self.anticheat_var.get())
         cfg["features"]["anti_cheat"]["teleport_throttle"] = self.throttle_var.get()
         cfg["features"]["anti_cheat"]["speed_cap"] = self.speed_cap_var.get()
+        cfg["dry_run"] = bool(self.dry_run_var.get())
 
         apply_features(cfg, self.hProcess)
 
