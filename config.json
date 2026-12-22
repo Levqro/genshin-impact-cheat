@@ -20,7 +20,7 @@
     },
     "auto_collect": {
       "enabled": true,
-      "radius": 500.0
+      "radius": 1500.0
     },
     "highlight": {
       "enabled": true,
@@ -28,7 +28,7 @@
     },
     "flight": {
       "enabled": true,
-      "jump_power": 1.8
+      "jump_power": 5.0
     },
     "free_skins": {
       "enabled": true
@@ -36,8 +36,8 @@
     "anti_cheat": {
       "enabled": true,
       "movement_smoothing": true,
-      "teleport_throttle": 3.0,
-      "speed_cap": 12.0
+      "teleport_throttle": 10.0,
+      "speed_cap": 50.0
     }
   }
 }

@@ -316,8 +316,9 @@ def apply_features(cfg, hProcess):
 # ---------------------------------------------------------------------------
 
 class CheatGUI:
-    def __init__(self, cfg):
+    def __init__(self, cfg, hProcess):
         self.cfg = cfg
+        self.hProcess = hProcess  # Store handle from main() attach
         self.root = Tk()
         self.root.title("Genshin Impact Cheat — Real Mode")
         self.root.geometry("400x500")
@@ -345,47 +346,65 @@ class CheatGUI:
                 textvariable=self.damage_multiplier_var, width=8).pack(pady=5)
         Label(frame, text="Damage Multiplier (1-100)").pack(pady=2)
         
-        # Auto-collect toggle
-        Checkbutton(frame, text="Auto-Collect (radius=%s)" % cfg["features"]["auto_collect"]["radius"], 
+        # Auto-collect toggle with spinbox for radius
+        Checkbutton(frame, text="Auto-Collect", 
                    variable=self.collect_var).pack(pady=5)
         
+        self.radius_var = DoubleVar(value=cfg["features"]["auto_collect"]["radius"])
+        Spinbox(frame, from_=100.0, to=5000.0, increment=100.0, 
+                textvariable=self.radius_var, width=8).pack(pady=5)
+        Label(frame, text="Collection Radius").pack(pady=2)
+        
         # Highlight toggle
-        Checkbutton(frame, text="Object Highlight (%s)" % cfg["features"]["highlight"].get("color", "cyan"), 
+        Checkbutton(frame, text="Object Highlight", 
                    variable=self.highlight_var).pack(pady=5)
         
-        # Flight toggle
-        Checkbutton(frame, text="Flight (jump=%sx)" % cfg["features"]["flight"]["jump_power"], 
+        # Flight toggle with spinbox for jump power
+        Checkbutton(frame, text="Flight", 
                    variable=self.flight_var).pack(pady=5)
+        
+        self.jump_power_var = DoubleVar(value=cfg["features"]["flight"]["jump_power"])
+        Spinbox(frame, from_=1.0, to=20.0, increment=0.5, 
+                textvariable=self.jump_power_var, width=8).pack(pady=5)
+        Label(frame, text="Jump Power Multiplier").pack(pady=2)
         
         # Free skins toggle
         Checkbutton(frame, text="Free Skins (unlock all)", 
                    variable=self.skins_var).pack(pady=5)
         
-        # Anti-cheat toggle
-        Checkbutton(frame, text="Anti-Cheat Bypass (%s)" % cfg["features"]["anti_cheat"].get("region", "eu"), 
+        # Anti-cheat toggle with spinboxes
+        Checkbutton(frame, text="Anti-Cheat Bypass", 
                    variable=self.anticheat_var).pack(pady=5)
+        
+        self.throttle_var = DoubleVar(value=cfg["features"]["anti_cheat"]["teleport_throttle"])
+        Spinbox(frame, from_=1.0, to=30.0, increment=1.0, 
+                textvariable=self.throttle_var, width=8).pack(pady=5)
+        Label(frame, text="Teleport Throttle").pack(pady=2)
+        
+        self.speed_cap_var = DoubleVar(value=cfg["features"]["anti_cheat"]["speed_cap"])
+        Spinbox(frame, from_=5.0, to=100.0, increment=5.0, 
+                textvariable=self.speed_cap_var, width=8).pack(pady=5)
+        Label(frame, text="Speed Cap").pack(pady=2)
         
         # Apply button
         Button(frame, text="APPLY FEATURES", command=self.apply).pack(pady=20)
         
-        self.hProcess = None
-        
     def apply(self):
         """Apply features based on toggle states."""
-        # Update config based on toggles
         cfg = self.cfg
         cfg["features"]["damage_boost"]["enabled"] = bool(self.damage_var.get())
         cfg["features"]["damage_boost"]["multiplier"] = self.damage_multiplier_var.get()
         cfg["features"]["auto_collect"]["enabled"] = bool(self.collect_var.get())
+        cfg["features"]["auto_collect"]["radius"] = self.radius_var.get()
         cfg["features"]["highlight"]["enabled"] = bool(self.highlight_var.get())
         cfg["features"]["flight"]["enabled"] = bool(self.flight_var.get())
+        cfg["features"]["flight"]["jump_power"] = self.jump_power_var.get()
         cfg["features"]["free_skins"]["enabled"] = bool(self.skins_var.get())
         cfg["features"]["anti_cheat"]["enabled"] = bool(self.anticheat_var.get())
+        cfg["features"]["anti_cheat"]["teleport_throttle"] = self.throttle_var.get()
+        cfg["features"]["anti_cheat"]["speed_cap"] = self.speed_cap_var.get()
         
-        # Attach to process if not already
-        if self.hProcess is None:
-            self.hProcess = attach_process(cfg)
-        
+        # Use stored hProcess — no re-attach needed
         apply_features(cfg, self.hProcess)
         
         messagebox.showinfo("Applied", "All features applied to game!")
@@ -413,8 +432,8 @@ def main():
         ]:
             feature_fn(cfg, None)
     
-    # Launch GUI
-    gui = CheatGUI(cfg)
+    # Launch GUI with stored process handle
+    gui = CheatGUI(cfg, hProcess)
     gui.root.mainloop()
 
 
