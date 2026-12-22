@@ -144,7 +144,7 @@ def apply_damage_boost(cfg, hProcess):
     
     # Read current value from game memory
     buf = read_memory(hProcess, base_addr, 4)
-    val = int.from_bytes(buf[:4], "little", signed=False)
+    val = int.from_bytes(buf[:min(4, len(buf))], "little", signed=False)
     
     # Apply multiplier - write back to game
     new_val = int(val * multiplier) & 0xFFFFFFFF

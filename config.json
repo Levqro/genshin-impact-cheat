@@ -2,7 +2,7 @@
   "server": "eu",
   "game_attached": true,
   "process_name": "GenshinImpact.exe",
-  "module_base": "0x140000000",
+  "module_base": "0x00000000",
   "dry_run": false,
   "patch_version": "5.3",
   "offsets": {
